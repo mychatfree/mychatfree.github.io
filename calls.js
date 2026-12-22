@@ -1,7 +1,8 @@
 /* Voice and video calls. Sound and picture go straight between the people in the call; nothing is recorded or saved.
    Each person in a call says "I'm here" every few seconds, and that is also what makes the others' screens ring. */
 const Calls = ({ sb, tab, toast, myName, missed, openRoom, quiet, changed }) => {
-  const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }], MAX = 6, RING = 40000;
+  const STUN=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302','stun:stun.cloudflare.com:3478']}];const iceList=()=>(self.ICE&&self.ICE.length)?self.ICE:STUN;
+  const MAX = 6, RING = 40000;
   const $ = i => document.getElementById(i), rooms = new Map(), going = new Map(), done = new Set();
   let C = null, ring = null, tone = null, ac = null, lock = null;
   const id = () => crypto.randomUUID(), now = () => Date.now(), clip = (s, n) => String(s || '').slice(0, n);
@@ -103,7 +104,7 @@ const Calls = ({ sb, tab, toast, myName, missed, openRoom, quiet, changed }) => 
   function drop(t) { const p = C?.peers.get(t); if (!p) return; C.peers.delete(t); clearTimeout(p.timer); clearTimeout(p.flush); p.pc.onconnectionstatechange = null; p.pc.close(); }
   function make(t, first, sid = Math.random().toString(36).slice(2), tries = 0) {
     if (!C?.ready) return null; if (C.peers.size >= MAX) return null; drop(t);
-    const c = C, pc = new RTCPeerConnection({ iceServers: ICE, bundlePolicy: 'max-bundle' }), p = { pc, sid, held: [], mine: [], up: false, tries, stream: new MediaStream() }; c.peers.set(t, p);
+    const c = C, pc = new RTCPeerConnection({ iceServers: iceList(), bundlePolicy: 'max-bundle' }), p = { pc, sid, held: [], mine: [], up: false, tries, stream: new MediaStream() }; c.peers.set(t, p);
     const send = d => say(c.room, 'sig', { id: c.id, to: t, d: { s: sid, ...d } });
     const again = () => { if (C !== c || c.peers.get(t) !== p) return; drop(t); draw(); if (tries >= 3) { const q = c.parts.get(t); if (q) { q.bad = true; draw(); } } if (tab < t) make(t, true, undefined, tries + 1); else say(c.room, 'sig', { id: c.id, to: t, d: { hi: tries + 1 } }); };
     p.timer = setTimeout(() => { if (!p.up) again(); }, 10000);

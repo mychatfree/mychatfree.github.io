@@ -13,6 +13,8 @@ if(location.hash.startsWith('#m.')){let code='';
   history.replaceState(null,'',code?'#'+code:location.pathname)}
 let key=load('chat-key');if(!key){key=rnd(24);save('chat-key',key)}
 const tab=rnd(9),sb=supabase.createClient(URL_,KEY,{auth:{persistSession:false,autoRefreshToken:false},realtime:{worker:true}});
+/* Connection servers for calls/file transfer: STUN always, plus a relay (TURN) if configured */
+self.ICE=null;(async()=>{try{const a=new AbortController();setTimeout(()=>a.abort(),4000);const r=await fetch(URL_+'/functions/v1/ice',{headers:{apikey:KEY},signal:a.signal});if(r.ok){const j=await r.json();if(Array.isArray(j.iceServers)&&j.iceServers.length)self.ICE=j.iceServers}}catch(e){}})();
 let nick=load('chat-name'),lobby,lobbyUp=false,homeBusy=false,homeAt=0,homeTimer,waiting=new Set();
 let R=null,ch=null,live=false,here=[],quick=new Map(),pend=[],els=new Map(),readBy=new Map(),limit=100,first=true,reading=false,again=false,seenAt='',readTimer,typing=false,typeTimer,told=0,typers=new Map(),recs=new Set(),gen=0,savedId='',castAt='';
 
@@ -232,7 +234,7 @@ const calls=Calls({sb,tab,toast,myName:()=>nick,quiet:all=>{playing?.pause();if(
   missed:(room,video)=>rpc('lc_send',{p_room:room.id,p_name:nick,p_body:'Missed '+(video?'video':'voice')+' call',p_id:crypto.randomUUID()}).then(()=>{if(R?.id===room.id){ping();refresh()}})});
 function ongoing(){const g=R&&calls.going(R.id);$('ongo').hidden=!g;if(g)$('ongo').querySelector('span').textContent=(g.video?'Video':'Voice')+' call: '+list(g.names)}
 $('cvoice').onclick=()=>dial(false);$('cvid').onclick=()=>dial(true);$('ongo').querySelector('button').onclick=()=>dial(calls.going(R.id)?.video);
-function dial(v){if(!R)return;if(R.members.length<2&&!calls.going(R.id))return toast('No one else is in this chat yet. Send your link or code first.');calls.start(R.id,v)}
+function dial(v){if(!R)return;if(R.members.length<2&&!here.length&&!calls.going(R.id))return toast('No one else is in this chat yet. Send your link or code first.');calls.start(R.id,v)}
 /* Listen for calls in all of this person's chats, whichever screen is open */
 let heardAt=0;async function listen(){if(Date.now()-heardAt<50000||!nick)return;heardAt=Date.now();const{data}=await rpc('lc_home',{});if(data)calls.watch(data.mine)}
 

@@ -1,7 +1,7 @@
 /* Sends files straight from one browser to another. Nothing is saved on a server.
    Direct connection first (WebRTC); if a network blocks it, pieces pass through the live connection instead. */
 const Direct = ({ tab, signal, box, onFile }) => {
-  const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+  const STUN=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302','stun:stun.cloudflare.com:3478']}];const iceList=()=>(self.ICE&&self.ICE.length)?self.ICE:STUN;
   const PIECE = 150000, P = new Map(), out = new Map(), cold = new Map();
   let closed = false;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -9,7 +9,7 @@ const Direct = ({ tab, signal, box, onFile }) => {
 
   function make(t, first, sid, tries = 0) {
     drop(t);
-    const pc = new RTCPeerConnection({ iceServers: ICE }), p = { t, pc, sid, up: false, held: [], mine: [], tries };
+    const pc = new RTCPeerConnection({ iceServers: iceList() }), p = { t, pc, sid, up: false, held: [], mine: [], tries };
     P.set(t, p);
     const lost = () => { if (P.get(t) !== p || closed) return; drop(t); if (tries >= 4) return;
       setTimeout(() => { if (closed || P.has(t)) return; tab < t ? make(t, true, Math.random().toString(36).slice(2), tries + 1) : signal(t, { hi: 1 }); }, 800 * (tries + 1)); };
