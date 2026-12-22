@@ -2,7 +2,7 @@
    Each person in a call says "I'm here" every few seconds, and that is also what makes the others' screens ring. */
 const Calls = ({ sb, tab, toast, myName, missed, openRoom, quiet, changed }) => {
   const STUN=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302','stun:stun.cloudflare.com:3478']}];const iceList=()=>(self.ICE&&self.ICE.length)?self.ICE:STUN;
-  const MAX = 6, RING = 40000;
+  const MAX = 6, RING = 60000;
   const $ = i => document.getElementById(i), rooms = new Map(), going = new Map(), done = new Set();
   let C = null, ring = null, tone = null, ac = null, lock = null;
   const id = () => crypto.randomUUID(), now = () => Date.now(), clip = (s, n) => String(s || '').slice(0, n);
