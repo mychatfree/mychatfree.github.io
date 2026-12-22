@@ -234,7 +234,7 @@ const calls=Calls({sb,tab,toast,myName:()=>nick,quiet:all=>{playing?.pause();if(
   missed:(room,video)=>rpc('lc_send',{p_room:room.id,p_name:nick,p_body:'Missed '+(video?'video':'voice')+' call',p_id:crypto.randomUUID()}).then(()=>{if(R?.id===room.id){ping();refresh()}})});
 function ongoing(){const g=R&&calls.going(R.id);$('ongo').hidden=!g;if(g)$('ongo').querySelector('span').textContent=(g.video?'Video':'Voice')+' call: '+list(g.names)}
 $('cvoice').onclick=()=>dial(false);$('cvid').onclick=()=>dial(true);$('ongo').querySelector('button').onclick=()=>dial(calls.going(R.id)?.video);
-function dial(v){if(!R)return;if(R.members.length<2&&!here.length&&!calls.going(R.id))return toast('No one else is in this chat yet. Send your link or code first.');calls.start(R.id,v)}
+function dial(v){if(!R)return;if(R.members.length<2&&!here.length&&!calls.going(R.id))return toast('No one else is in this chat yet. Send your link or code first.');rpc('lc_ring',{p_room:R.id,p_name:nick,p_video:!!v});calls.start(R.id,v)}
 /* Listen for calls in all of this person's chats, whichever screen is open */
 let heardAt=0;async function listen(){if(Date.now()-heardAt<50000||!nick)return;heardAt=Date.now();const{data}=await rpc('lc_home',{});if(data)calls.watch(data.mine)}
 
@@ -433,6 +433,19 @@ $('fnew').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('
   if(error)return toast(/too many/.test(error.message)?'You already have 20 chats. Delete one first.':'The chat wasn’t created. Try again.');
   $('title').value='';if(listed)shout('list');history.pushState(null,'','#'+data.code);leaveRoom();show('chat');enter(data);info(true)};
 $('fjoin').onsubmit=e=>{e.preventDefault();const c=tidy($('jcode').value);if(!c){toast('A chat code has 4 to 20 letters and numbers.');return $('jcode').focus()}$('jcode').value='';go(c)};
+/* Push notifications — new messages, calls and join requests, even with the app closed */
+const VAPID='BLvuYpxYKUIgYlgKgzn5in8TaytsTUqANI9ddz0E9lkjniAsOKEry_lISV5HYECRY204NZEW7EmQJK0RiDNopUo';
+const pushOK='serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
+let swReg=null,pushBusy=false;
+const b64=s=>{const pad='='.repeat((4-s.length%4)%4),b=atob((s+pad).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+async function pushState(){if(!pushOK)return'off';if(Notification.permission==='denied')return'blocked';try{const s=await swReg?.pushManager.getSubscription();return s?'on':'off'}catch{return'off'}}
+async function paintBell(){if(!pushOK)return;const st=await pushState(),on=st==='on';const bell=$('bell');if(bell){bell.hidden=false;bell.setAttribute('aria-pressed',on?'true':'false');bell.title=on?'Notifications on':'Turn on notifications';bell.classList.toggle('red',on)}const b2=$('bell2');if(b2){b2.hidden=false;b2.textContent=st==='blocked'?'🔕 Notifications blocked in your browser':on?'🔔 Notifications on — tap to turn off':'🔔 Turn on notifications';b2.classList.toggle('red',on)}}
+async function enablePush(){if(!pushOK||!swReg){toast('Notifications aren’t supported on this browser.');return}if(Notification.permission==='denied'){toast('Notifications are blocked. Turn them on for this site in your browser settings.');return}pushBusy=true;try{const perm=await Notification.requestPermission();if(perm!=='granted'){toast('Notifications weren’t turned on.');return}let sub=await swReg.pushManager.getSubscription();if(!sub)sub=await swReg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(VAPID)});const j=sub.toJSON();const{error}=await rpc('lc_push_sub',{p_endpoint:sub.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});if(error){toast('Couldn’t turn on notifications. Try again.');return}toast('Notifications are on. You’ll hear about messages, calls and requests.')}catch(e){toast('Couldn’t turn on notifications. Try again.')}finally{pushBusy=false;paintBell()}}
+async function disablePush(){if(!swReg)return;pushBusy=true;try{const sub=await swReg.pushManager.getSubscription();if(sub){await rpc('lc_push_unsub',{p_endpoint:sub.endpoint});await sub.unsubscribe()}toast('Notifications are off.')}catch(e){}finally{pushBusy=false;paintBell()}}
+async function togglePush(){if(pushBusy)return;const st=await pushState();if(st==='on')disablePush();else enablePush()}
+if($('bell'))$('bell').onclick=togglePush;
+if($('bell2'))$('bell2').onclick=togglePush;
+if(pushOK)navigator.serviceWorker.register('sw.js').then(async r=>{swReg=r;try{const sub=await r.pushManager.getSubscription();if(sub&&Notification.permission==='granted'){const j=sub.toJSON();rpc('lc_push_sub',{p_endpoint:sub.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth})}}catch{}paintBell()}).catch(()=>{});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(R)refresh();else home()});
 setInterval(()=>{if(document.hidden)return;if(R){refresh();listen()}else home()},20000);
 $('sname').value=nick;route();
