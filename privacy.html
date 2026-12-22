@@ -54,7 +54,7 @@ ul{padding-left:22px}li{margin:6px 0}a{color:var(--link);font-weight:600}.top{ba
 <h2>Photos, videos, voice messages and calls</h2>
 <ul>
 <li>These go directly between the devices of the people in the chat, with encryption along the way. They aren’t saved online, and the site doesn’t record calls.</li>
-<li>If a network blocks a direct connection, files pass through Supabase’s live service, which passes them on.</li>
+<li>If a network blocks a direct connection, files pass through Supabase’s live service, and voice or video calls pass through a relay service (Metered), which only passes the stream along and doesn’t record it.</li>
 <li>If the chat is set to keep them, they’re stored in each person’s own browser until their time is up.</li>
 <li>A direct connection lets others in the chat see your internet (IP) address, which can show your rough location.</li>
 </ul>
@@ -63,7 +63,7 @@ ul{padding-left:22px}li{margin:6px 0}a{color:var(--link);font-weight:600}.top{ba
 <p>The site keeps your name, your random ID and unsent drafts in your browser. It uses no advertising or tracking cookies. Clearing your browser data removes them, and you’d then join your chats again as a new person.</p>
 
 <h2>Other services this site uses</h2>
-<p>GitHub hosts the pages, Supabase runs the database and live messages, Google provides fonts, jsDelivr provides a code library, and Google and Cloudflare help devices find each other for calls and files. Like any website, these services can see your IP address and have their own privacy policies.</p>
+<p>GitHub hosts the pages, Supabase runs the database and live messages, Google provides fonts, jsDelivr provides a code library, and Google and Cloudflare help devices find each other for calls and files, and Metered relays voice and video calls when a direct connection can’t be made. Like any website, these services can see your IP address and have their own privacy policies.</p>
 
 <h2>Questions or problems</h2>
 <p>To report someone or ask for your information to be deleted, <a href="https://github.com/mychatfree/mychatfree.github.io/issues" target="_blank" rel="noopener noreferrer">open a report on GitHub</a>. Reports there are public, so don’t include private details or chat codes. If this page changes, the date at the top changes too.</p>
