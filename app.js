@@ -36,9 +36,12 @@ const shout=(event,room)=>{if(lobbyUp)lobby.send({type:'broadcast',event,payload
 /* Which screen to show: the address after # is a chat code */
 /* Everyone accepts the rules once; raise the date when the rules change and everyone is asked again */
 const RULES='2026-12-22';let agreed=load('chat-rules')===RULES;
+let authed=load('chat-acct')==='1';let outArm=0;
 async function route(){
   leaveRoom();const c=tidy(location.hash.slice(1));
-  if(!nick||!agreed){show('start');$('terms').hidden=agreed;$('sh').textContent=c?'You’re invited to chat':'Live chat';$('sp').textContent=c?'Type your name to join. No account needed.':'Type your name to start. No account needed.';if(nick)$('sp').textContent='Please read and accept the rules to keep chatting.';$('sgo').textContent=c?'Join chat':'Continue';if(matchMedia('(hover:hover)').matches)$('sname').focus();return}
+  if(!nick||!agreed||!authed){show('start');$('terms').hidden=agreed;$('sh').textContent=c?'You’re invited to chat':'Live chat';
+    $('sp').textContent=c?'Pick a name and password to join. Use them to get back in on any device.':(nick&&!authed)?'Set a password to save your chats — your current chats stay with you.':'Pick a name and a password. Use the same ones on any device to see your chats.';
+    $('sgo').textContent=c?'Join chat':'Continue';if(matchMedia('(hover:hover)').matches)$('sname').focus();return}
   if(!lobby)openLobby();
   if(!c){show('home');$('who').textContent=nick;$('title').placeholder=(nick+'’s chat').slice(0,40);home();return}
   const g=gen;show('chat');$('ct').textContent='Live chat';status();screen('Opening the chat','This takes a moment.');paint();
@@ -430,10 +433,18 @@ $('keep').onchange=$('media').onchange=async()=>{const room=R.id,lock=v=>$('keep
   if(error){$('keep').value=R.keep||'';$('media').value=R.media;return toast('That didn’t save. Try again.')}ping();refresh()};
 $('leave').onclick=async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent=R.host?'Delete it for everyone?':'Leave for sure?';return}
   b.disabled=true;const{error}=await rpc('lc_leave',{p_room:R.id});b.disabled=false;if(error)return toast('That didn’t go through. Try again.');ping();shout('list');setTimeout(()=>go(''),150)};
-$('sform').onsubmit=e=>{e.preventDefault();const v=$('sname').value.trim();if(!v){toast('Type your name first.');return $('sname').focus()}
-  if(!agreed){if(!$('sok').checked){toast('Tick the box to accept the rules first.');return $('sok').focus()}agreed=true;save('chat-rules',RULES)}
-  nick=v;save('chat-name',v);route()};
-$('who').onclick=()=>{$('sname').value=nick;$('sh').textContent='Change your name';$('sp').textContent='New messages will show this name.';$('sgo').textContent='Save name';$('terms').hidden=true;show('start');$('sname').focus()};
+$('sform').onsubmit=async e=>{e.preventDefault();const v=$('sname').value.trim(),pw=$('spass').value;
+  if(!v){toast('Type your name first.');return $('sname').focus()}
+  if(pw.length<6){toast('Your password needs at least 6 characters.');return $('spass').focus()}
+  if(!agreed&&!$('sok').checked){toast('Tick the box to accept the rules first.');return $('sok').focus()}
+  const b=$('sgo');b.disabled=true;const{data,error}=await rpc('lc_auth',{p_name:v,p_pass:pw,p_key:key});b.disabled=false;
+  if(error||!data||data.error){const x=data?.error;
+    return toast(x==='wrong'?'That name is taken. If it’s yours, check your password — otherwise pick another name.':x==='taken'?'That name was just taken. Pick another.':x==='locked'?'Too many tries. Wait a few minutes.':x==='badname'?'Type a name of 1 to 40 characters.':x==='badpass'?'Your password needs 6 to 100 characters.':'That didn’t go through. Try again.')}
+  if(!agreed){agreed=true;save('chat-rules',RULES)}
+  if(data.akey&&data.akey!==key){key=data.akey;save('chat-key',key)}
+  nick=data.name;save('chat-name',nick);authed=true;save('chat-acct','1');$('spass').value='';route()};
+$('who').onclick=()=>{if(Date.now()-outArm<4000){outArm=0;authed=false;save('chat-acct','');nick='';save('chat-name','');key=rnd(24);save('chat-key',key);$('spass').value='';$('sname').value='';location.hash='';toast('Logged out.');route()}
+  else{outArm=Date.now();toast('Tap your name again to log out. You’ll need your password to get back in.')}};
 $('fnew').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button'),listed=$('listed').checked;b.disabled=true;
   const{data,error}=await rpc('lc_create',{p_name:nick,p_title:$('title').value.trim()||$('title').placeholder,p_listed:listed});b.disabled=false;
   if(error)return toast(/too many/.test(error.message)?'You already have 20 chats. Delete one first.':'The chat wasn’t created. Try again.');
