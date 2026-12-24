@@ -25,6 +25,12 @@ let toastTimer;const toast=t=>{$('toast').textContent=t;$('toast').hidden=false;
 const tidy=s=>{s=s.trim();if(s.includes('#'))s=s.split('#').pop();if(/^[A-Za-z0-9_-]{22,64}$/.test(s))return s;s=s.replace(/[\s-]/g,'').toUpperCase();return/^[A-Z0-9]{4,20}$/.test(s)?s:''};
 const link=()=>location.origin+location.pathname+'#'+R.code;
 const show=v=>['start','home','chat'].forEach(i=>$(i).hidden=i!==v);
+/* Unread awareness: show a count in the tab title and on the app icon when a message lands while you're away */
+let unread=0;const BASE_TITLE=document.title;
+function mark(){try{document.title=unread>0?'('+unread+') '+BASE_TITLE:BASE_TITLE;if(unread>0)navigator.setAppBadge?.(unread);else navigator.clearAppBadge?.()}catch{}}
+const bumpUnread=()=>{if(document.hidden||!document.hasFocus()){unread++;mark()}};
+const clearUnread=()=>{if(unread){unread=0;mark()}};
+addEventListener('focus',clearUnread);
 const shout=(event,room)=>{if(lobbyUp)lobby.send({type:'broadcast',event,payload:{room}})};
 
 /* Which screen to show: the address after # is a chat code */
@@ -145,7 +151,7 @@ function dropFile(m){m.dead=true;if(m.saved)Device.drop(m.id).catch(()=>{});stop
 function offered(p){
   const file=okFile(p.file),id=String(p.id).slice(0,40);if(!file||p.a===R.me||typeof p.from!=='string')return;
   let m=files.find(f=>f.id===id);if(m){if(m.author!==p.a||m.file.local)return;m.from=p.from;m.lost=false}
-  else{const away=!bottom();m={id,author:String(p.a).slice(0,40),name:String(p.name||'Guest').slice(0,40),body:String(p.body||'').slice(0,4000),reply:okRef(p.reply),after:String(p.after||'').slice(0,40),created_at:new Date().toISOString(),file,room:R.id,media:R.media,expires_at:R.media==='same'?until_():null,from:p.from,have:0,parts:[],pct:0,asks:0};files.push(m);stopType(m.author);status();if(away)$('jump').hidden=false}
+  else{const away=!bottom();m={id,author:String(p.a).slice(0,40),name:String(p.name||'Guest').slice(0,40),body:String(p.body||'').slice(0,4000),reply:okRef(p.reply),after:String(p.after||'').slice(0,40),created_at:new Date().toISOString(),file,room:R.id,media:R.media,expires_at:R.media==='same'?until_():null,from:p.from,have:0,parts:[],pct:0,asks:0};files.push(m);stopType(m.author);status();if(away)$('jump').hidden=false;bumpUnread()}
   ask(m);paint()}
 function ask(m){m.last=Date.now();m.asks++;cast('get',{id:m.id,to:m.from,from:tab,off:m.have})}
 function take(m,buf){
@@ -284,7 +290,7 @@ function connect(){
       if(typeof m.id!=='string'||typeof m.body!=='string'||!m.body||m.author===R.me)return;
       stopType(m.author);const away=!bottom();
       quick.set(m.id.slice(0,40),{id:m.id.slice(0,40),author:String(m.author).slice(0,40),name:String(m.name||'Guest').slice(0,40),body:m.body.slice(0,4000),reply:okRef(m.reply),created_at:new Date().toISOString(),at:Date.now()});
-      paint();if(away)$('jump').hidden=false;markSeen();later(500)}))
+      paint();if(away)$('jump').hidden=false;markSeen();later(500);bumpUnread()}))
    .on('broadcast',{event:'undo'},mineToo(p=>{const f=files.find(m=>m.id===p.id&&(m.author===p.a||R.members.some(x=>x.host&&x.author===p.a)));if(f)return dropFile(f);quick.delete(p.id);later(0)}))
    .on('broadcast',{event:'file'},mineToo(offered)).on('broadcast',{event:'get'},mineToo(p=>{if(p.to===tab)give(p)}))
    .on('broadcast',{event:'gone'},mineToo(p=>{if(Array.isArray(p.ids))for(const m of files.filter(m=>(m.author===p.a||R.members.some(x=>x.host&&x.author===p.a))&&p.a!==R.me&&p.ids.includes(m.id)))dropFile(m)}))
@@ -446,7 +452,7 @@ async function togglePush(){if(pushBusy)return;const st=await pushState();if(st=
 if($('bell'))$('bell').onclick=togglePush;
 if($('bell2'))$('bell2').onclick=togglePush;
 if(pushOK)navigator.serviceWorker.register('sw.js').then(async r=>{swReg=r;try{const sub=await r.pushManager.getSubscription();if(sub&&Notification.permission==='granted'){const j=sub.toJSON();rpc('lc_push_sub',{p_endpoint:sub.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth})}}catch{}paintBell()}).catch(()=>{});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(R)refresh();else home()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;clearUnread();if(R)refresh();else home()});
 setInterval(()=>{if(document.hidden)return;if(R){refresh();listen()}else home()},20000);
 $('sname').value=nick;route();
 }
