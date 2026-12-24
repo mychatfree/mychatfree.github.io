@@ -465,5 +465,5 @@ if($('bell2'))$('bell2').onclick=togglePush;
 if(pushOK)navigator.serviceWorker.register('sw.js').then(async r=>{swReg=r;try{const sub=await r.pushManager.getSubscription();if(sub&&Notification.permission==='granted'){const j=sub.toJSON();rpc('lc_push_sub',{p_endpoint:sub.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth})}}catch{}paintBell()}).catch(()=>{});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;clearUnread();if(R)refresh();else home()});
 setInterval(()=>{if(document.hidden)return;if(R){refresh();listen()}else home()},20000);
-$('sname').value=nick;route();
+(async()=>{if(authed){try{const{data,error}=await rpc('lc_whoami',{});if(!error){if(data){nick=data;save('chat-name',nick)}else{authed=false;save('chat-acct','')}}}catch(e){}}$('sname').value=nick;route()})();
 }
